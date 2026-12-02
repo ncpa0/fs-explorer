@@ -155,7 +155,16 @@ export class DirViewController {
     scrollPosition?: number | "RETAIN",
   ) {
     const current = this.stat.get();
-    if (current && entry.path.equals(current.path)) {
+    const pendingActionPath = this.queue.pending();
+
+    if (pendingActionPath && entry.path.equals(pendingActionPath)) {
+      return;
+    }
+
+    if (
+      pendingActionPath == null
+      && current && entry.path.equals(current.path)
+    ) {
       return this.changeDirectory(entry, scrollPosition);
     }
 
@@ -179,6 +188,7 @@ export class DirViewController {
     const dir = this;
 
     this.queue.cd({
+      id: locationPath,
       before() {
         const cached = dir.explorer.cache.get(dirpath.toString());
         if (cached) {
@@ -337,6 +347,7 @@ export class DirViewController {
 }
 
 type CdAction = {
+  id: string;
   before(): void;
   fetch(): Resolvable<[FStat, FStat[]]>;
   after(dirstat: FStat, files: FStat[]): any;
@@ -362,6 +373,10 @@ class ChangeDirQueue {
     if (idx >= 0) {
       this.pendingActions.splice(idx, 1);
     }
+  }
+
+  pending() {
+    return this.pendingActions.at(-1)?.id;
   }
 
   cd(cdAction: CdAction) {
